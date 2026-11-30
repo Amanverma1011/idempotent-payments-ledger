@@ -127,6 +127,21 @@ make test           # needs Postgres + Redis (see LEDGER_TEST_* env vars in test
 make lint
 ```
 
+## Deploy (Render, free tier)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Amanverma1011/idempotent-payments-ledger)
+
+[`render.yaml`](render.yaml) is a Render Blueprint. It provisions the Docker web service, a
+managed PostgreSQL and a Redis-compatible Key Value store in Singapore, and wires the connection
+strings together. Click the button (or **New → Blueprint** and pick this repo), then **Apply**.
+
+- Migrations run on startup, and the health check is `/health/ready`.
+- The free tier has no background workers, so `LEDGER_EMBEDDED_RELAY=true` runs the outbox relay
+  inside the API process. On a paid plan, add a worker with
+  `python -m app.worker.outbox_relay` and turn the embedded relay off.
+- `postgres://` URLs from managed providers are converted to the asyncpg driver automatically.
+- Free web services sleep when idle, so the first request after a while takes ~30-60 s.
+
 ## API
 
 All amounts are integers in minor units (paise). Errors have the shape
@@ -162,7 +177,7 @@ Interactive docs are served at `http://localhost:8000/docs`.
 
 ## Measured results
 
-**Tests:** 43 tests (14 unit, 29 integration against real PostgreSQL and Redis) pass in about 4 s.
+**Tests:** 47 tests (17 unit, 30 integration against real PostgreSQL and Redis) pass in about 6 s.
 They include a concurrency test where 20 parallel duplicates produce exactly 1 transfer, a race
 where 50 parallel debits against a balance that covers 10 give exactly 10 successes, and 40
 interleaved A→B / B→A transfers that complete with no deadlock.

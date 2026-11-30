@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,6 +25,18 @@ class Settings(BaseSettings):
     outbox_batch_size: int = Field(default=200, ge=1)
     outbox_poll_interval_ms: int = Field(default=200, ge=10)
     outbox_max_backoff_sec: int = Field(default=60, ge=1)
+    # Run the outbox relay inside the API process (for single-service hosting such as a free
+    # PaaS tier). Several API workers can all enable it: advisory locks split the partitions.
+    embedded_relay: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def use_asyncpg_driver(cls, v: str) -> str:
+        """Managed Postgres providers hand out postgres:// or postgresql:// URLs."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+asyncpg://" + v[len(prefix) :]
+        return v
 
 
 @lru_cache

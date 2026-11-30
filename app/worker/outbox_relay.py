@@ -162,17 +162,7 @@ class OutboxRelay:
             return await repo.purge_expired_idempotency_keys(conn)
 
 
-async def run_forever(settings: Settings) -> None:
-    configure_logging(settings.log_level)
-    engine = create_engine(settings)
-    redis = Redis.from_url(settings.redis_url)
-    await run_migrations(engine)
-    relay = OutboxRelay(engine, redis, settings, worker_id=socket.gethostname())
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop.set)
-
+async def relay_loop(relay: OutboxRelay, settings: Settings, stop: asyncio.Event) -> None:
     ticks = 0
     logger.info("outbox relay started", extra={"partitions": settings.outbox_partitions})
     while not stop.is_set():
@@ -191,9 +181,22 @@ async def run_forever(settings: Settings) -> None:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), settings.outbox_poll_interval_ms / 1000)
     await relay.release()
+    logger.info("outbox relay stopped")
+
+
+async def run_forever(settings: Settings) -> None:
+    configure_logging(settings.log_level)
+    engine = create_engine(settings)
+    redis = Redis.from_url(settings.redis_url)
+    await run_migrations(engine)
+    relay = OutboxRelay(engine, redis, settings, worker_id=socket.gethostname())
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop.set)
+    await relay_loop(relay, settings, stop)
     await redis.aclose()
     await engine.dispose()
-    logger.info("outbox relay stopped")
 
 
 def main() -> None:
@@ -204,4 +207,4 @@ if __name__ == "__main__":
     main()
 
 
-__all__ = ["OutboxRelay", "backoff_seconds", "main", "stream_name"]
+__all__ = ["OutboxRelay", "backoff_seconds", "main", "relay_loop", "stream_name"]

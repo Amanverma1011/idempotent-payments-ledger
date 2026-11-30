@@ -145,3 +145,23 @@ async def test_rate_limit_middleware_returns_429() -> None:
                 r.json()["error"]["code"] == "rate_limited" and int(r.headers["Retry-After"]) >= 1
             )
             assert (await c.get("/health/live", headers=h)).status_code == 200  # not limited
+
+
+async def test_embedded_relay_publishes_from_api_process() -> None:
+    import asyncio
+
+    from app.main import create_app
+
+    embedded = create_app(make_settings(embedded_relay=True, outbox_poll_interval_ms=20))
+    async with embedded.router.lifespan_context(embedded):
+        transport = httpx.ASGITransport(app=embedded)
+        async with httpx.AsyncClient(transport=transport, base_url="http://e") as c:
+            api = Api(c)
+            a = await api.funded_account(500)
+            b = await api.account()
+            assert (await api.transfer(a["id"], b["id"], 5, key="embedded-01")).status_code == 201
+        for _ in range(100):
+            if await _pending(embedded) == 0:
+                break
+            await asyncio.sleep(0.05)
+        assert await _pending(embedded) == 0

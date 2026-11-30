@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import os
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -16,6 +18,7 @@ from app.errors import LedgerError, RateLimited
 from app.logging_setup import configure_logging, request_id_var
 from app.metrics import RATE_LIMITED, REQUEST_LATENCY
 from app.ratelimit import TokenBucketLimiter
+from app.worker.outbox_relay import OutboxRelay, relay_loop
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +38,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.redis, settings.rate_limit_capacity, settings.rate_limit_refill_per_sec
         )
         await run_migrations(app.state.engine)
-        logger.info("ledger api started", extra={"version": __version__})
+        relay_stop = asyncio.Event()
+        relay_task: asyncio.Task[None] | None = None
+        if settings.embedded_relay:
+            relay = OutboxRelay(
+                app.state.engine, app.state.redis, settings, worker_id=f"api-{os.getpid()}"
+            )
+            relay_task = asyncio.create_task(relay_loop(relay, settings, relay_stop))
+        logger.info(
+            "ledger api started",
+            extra={"version": __version__, "embedded_relay": settings.embedded_relay},
+        )
         yield
+        relay_stop.set()
+        if relay_task is not None:
+            await relay_task
         await app.state.redis.aclose()
         await app.state.engine.dispose()
 
