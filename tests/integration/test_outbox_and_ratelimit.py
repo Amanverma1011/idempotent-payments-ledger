@@ -10,7 +10,7 @@ from sqlalchemy import text
 from app.ratelimit import TokenBucketLimiter
 from app.services.hashing import partition_for
 from app.worker.outbox_relay import OutboxRelay, stream_name
-from tests.conftest import Api, make_settings
+from tests.conftest import TEST_REDIS, Api, make_settings
 
 pytestmark = pytest.mark.integration
 
@@ -105,8 +105,9 @@ async def test_partition_failover_between_relays(app: FastAPI) -> None:
 
 
 async def test_token_bucket_limits_and_reports_retry_after() -> None:
-    redis = Redis.from_url("redis://localhost:6379/15")
+    redis = Redis.from_url(TEST_REDIS)
     limiter = TokenBucketLimiter(redis, capacity=3, refill_per_sec=1)
+    await redis.delete("rl:burst-client", "rl:other-client")
     try:
         decisions = [await limiter.check("burst-client") for _ in range(4)]
         assert [d.allowed for d in decisions] == [True, True, True, False]
