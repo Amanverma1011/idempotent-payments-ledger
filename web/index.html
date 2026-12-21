@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Idempotent Payments Ledger - Live demo</title>
+<link rel="stylesheet" href="/web/styles.css">
+</head>
+<body>
+<header>
+<h1>Idempotent Payments Ledger</h1>
+<p>Double-entry ledger where clients can retry safely: duplicates, timeouts and concurrent retries never move money twice. FastAPI · PostgreSQL · Redis. <a href="/docs">API docs</a>
+</p>
+<p style="font-size:13px;margin-top:6px;color:var(--mut)">Free hosting: the first request after a quiet spell can take up to a minute.</p>
+</header>
+<main>
+<section class="card">
+<h2>Balances</h2>
+<p class="s">Every action below uses the public API. Reconciliation checks that total debits equal total credits across the whole ledger.</p>
+<div class="row">
+<button id="setup">Create demo wallets (Alice gets Rs 1,000)</button>
+<span id="sinfo">
+</span>
+</div>
+<div class="stats">
+<div class="stat">
+<b id="ba">-</b>
+<span>Alice</span>
+</div>
+<div class="stat">
+<b id="bb">-</b>
+<span>Bob</span>
+</div>
+<div class="stat">
+<b id="rec">-</b>
+<span>ledger reconciliation</span>
+</div>
+</div>
+</section>
+
+<section class="card">
+<h2>1. Pay, then retry the same request</h2>
+<p class="s">A phone loses the response and sends the payment again with the same Idempotency-Key. The ledger replays the first result instead of paying twice.</p>
+<div class="row">
+<button id="pay" disabled>Pay Rs 250 Alice to Bob</button>
+<button id="retry" class="sec" disabled>Retry same request</button>
+</div>
+<pre id="pout">Create the demo wallets first.</pre>
+</section>
+
+<section class="card">
+<h2>2. 20 identical requests at the same moment</h2>
+<p class="s">Fires 20 parallel copies of one payment with the same key. Exactly one transfer should exist and Rs 100 should move once.</p>
+<div class="row">
+<button id="dup" disabled>Send 20 duplicates in parallel</button>
+<span id="dinfo">
+</span>
+</div>
+</section>
+
+<section class="card">
+<h2>3. Double-spend race</h2>
+<p class="s">Fires 50 parallel payments from Alice, each for one tenth of her balance. Row locking must let exactly 10 through and reject the rest for insufficient funds.</p>
+<div class="row">
+<button id="race" disabled>Run the race</button>
+<span id="rinfo">
+</span>
+</div>
+<div class="stats">
+<div class="stat">
+<b id="rs">-</b>
+<span>succeeded</span>
+</div>
+<div class="stat">
+<b id="rf">-</b>
+<span>rejected</span>
+</div>
+<div class="stat">
+<b id="rb2">-</b>
+<span>Alice afterwards</span>
+</div>
+</div>
+</section>
+</main>
+<footer>Built by Aman Verma · <a href="https://github.com/Amanverma1011/idempotent-payments-ledger">Source on GitHub</a>
+</footer>
+<script src="/web/app.js">
+</script>
+</body>
+</html>
