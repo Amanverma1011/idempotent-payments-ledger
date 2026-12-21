@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 
 from app import __version__
-from app.api import health, routes
+from app.api import demo, health, routes
 from app.config import Settings, get_settings
 from app.db import create_engine, run_migrations
 from app.errors import LedgerError, RateLimited
@@ -64,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(routes.router)
+    app.include_router(demo.router)
 
     @app.middleware("http")
     async def request_context(
